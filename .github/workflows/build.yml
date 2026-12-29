@@ -11,6 +11,14 @@ jobs:
           CHAVE: ${{ secrets.KEYSTORE_B64 }}
         run: |
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          find . -name '*.zip' -exec unzip -oq {} -d ext \;
+          APK=$(find . -iname '*.apk' | head -1)
+          JS=$(find . -name lx4.js | head -1); PY=$(find . -name montar.py | head -1)
+          echo "Arquivos no repositorio:"; find . -type f -not -path './.git/*'
+          if [ -z "$APK" ] || [ -z "$JS" ] || [ -z "$PY" ]; then echo "::error::Falta o APK, o lx4.js ou o montar.py"; exit 1; fi
+          [ "$APK" -ef base.apk ] || cp "$APK" base.apk
+          [ -f lx4.js ] || cp "$JS" lx4.js
+          [ -f montar.py ] || cp "$PY" montar.py
           mkdir w && unzip -q base.apk 'assets/lx.js' -d w && python3 montar.py
           cp base.apk novo.apk && (cd w && zip -q ../novo.apk assets/lx.js)
           zip -q -d novo.apk 'META-INF/*' || true
