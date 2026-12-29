@@ -1,37 +1,22 @@
-name: Compilar APK
-on:
-  push:
-  workflow_dispatch:
-
-permissions:
-  contents: write
-
+name: Gerar APK
+on: [push, workflow_dispatch]
 jobs:
   apk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
+        with: {distribution: temurin, java-version: 17}
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-      - run: unzip -o lxos.zip -d lxos && gradle -p lxos assembleRelease
-      - run: |
-          if [ ! -f lxin-debug.keystore ]; then
-            keytool -genkeypair -keystore lxin-debug.keystore -storetype PKCS12 -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=LXin Dev"
-            git config user.name "github-actions"
-            git config user.email "github-actions@users.noreply.github.com"
-            git add -f lxin-debug.keystore
-            git commit -m "Adiciona chave de assinatura de teste"
-            git push
-          fi
-          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n 1)
-          $BT/apksigner sign --ks lxin-debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out lxlauncher.apk lxos/app/build/outputs/apk/release/app-release-unsigned.apk
-          $BT/apksigner verify lxlauncher.apk
+        with: {gradle-version: "8.9"}
+      - name: Extrair a versão mais nova e compilar
+        run: |
+          zip=$(ls LXOS-*-fonte.zip | sort -V | tail -1)
+          echo "Compilando $zip"
+          unzip -q "$zip" -d build-lx
+          gradle -p build-lx assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: lxlauncher
-          path: lxlauncher.apk
+          name: LXOS-apk
+          path: build-lx/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
