@@ -1,1 +1,25 @@
-
+name: Compilar APK
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Montar e assinar
+        env:
+          SENHA: ${{ secrets.KEY_PASS }}
+          CHAVE: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          mkdir w && unzip -q base.apk 'assets/lx.js' -d w && python3 montar.py
+          cp base.apk novo.apk && (cd w && zip -q ../novo.apk assets/lx.js)
+          zip -q -d novo.apk 'META-INF/*' || true
+          $BT/zipalign -p 4 novo.apk alinhado.apk
+          if [ -n "$CHAVE" ]; then echo "$CHAVE" | base64 -d > k.jks
+          else export SENHA=teste123456; keytool -genkeypair -keystore k.jks -alias lx -keyalg RSA -keysize 2048 -validity 9999 -storepass $SENHA -keypass $SENHA -dname CN=LX; fi
+          $BT/apksigner sign --ks k.jks --ks-key-alias lx --ks-pass env:SENHA --key-pass env:SENHA --out LXOS-IA-v4.apk alinhado.apk
+          $BT/apksigner verify LXOS-IA-v4.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LXOS-IA-v4
+          path: LXOS-IA-v4.apk
